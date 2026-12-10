@@ -26,7 +26,7 @@ Usage (in the Tidy3D environment)
     python tidy3d_polarizability.py --analyze           # alpha from data/*.hdf5, compare with Booth
     python tidy3d_polarizability.py --sphere-test --run # validate on a 2 nm sphere vs. Clausius-Mossotti
 
-Options: --pdb structures/3V03.pdb --chain A --radius 2.0 --n 1.60 --medium vacuum --dl 1.0
+Options: --pdb structures/3V03.pdb --chain A[,B] --hetatm --radius 2.0 --n 1.60 --medium vacuum --dl 1.0
 """
 
 import argparse
@@ -61,23 +61,45 @@ def fetch_pdb(path):
     urllib.request.urlretrieve(url, path)
 
 
-def read_heavy_atoms(path, chain):
-    """Heavy-atom coordinates (A) of one chain; ATOM records only, first altloc."""
+WATER_IONS = {"HOH", "WAT", "DOD", "H2O"}
+
+
+def read_heavy_atoms(path, chains, hetatm=False):
+    """
+    Heavy-atom coordinates (A) of the given chains (e.g. ["A"] or ["A", "B"]); first altloc.
+    ATOM records only, unless hetatm=True: then HETATM residues are included too
+    (e.g. modified nucleotides in tRNA), except water and single-atom ions.
+    """
     fetch_pdb(path)
-    xyz = []
+    atoms, het = [], {}
     for line in open(path):
-        if not line.startswith("ATOM") or line[21] != chain:
+        rec = line[:6].strip()
+        if rec not in ("ATOM", "HETATM") or line[21] not in chains:
             continue
         if line[16] not in (" ", "A"):
             continue
         element = line[76:78].strip() or line[12:16].strip()[0]
         if element in ("H", "D"):
             continue
-        xyz.append([float(line[30:38]), float(line[38:46]), float(line[46:54])])
-    if not xyz:
-        raise ValueError(f"no atoms found for chain {chain} in {path}")
-    xyz = np.array(xyz)
-    return xyz - xyz.mean(axis=0)            # centre the protein at the origin
+        xyz = [float(line[30:38]), float(line[38:46]), float(line[46:54])]
+        if rec == "ATOM":
+            atoms.append(xyz)
+        elif hetatm:
+            resname = line[17:20].strip()
+            if resname in WATER_IONS:
+                continue
+            het.setdefault((line[21], line[22:27], resname), []).append(xyz)
+    n_het = 0
+    for key, xyzs in het.items():
+        if len(xyzs) > 1:                      # skip single-atom ions (Mg2+, Na+, ...)
+            atoms.extend(xyzs)
+            n_het += 1
+    if not atoms:
+        raise ValueError(f"no atoms found for chains {chains} in {path}")
+    if hetatm:
+        print(f"included {n_het} HETATM residues (water and single-atom ions excluded)")
+    xyz = np.array(atoms)
+    return xyz - xyz.mean(axis=0)            # centre the molecule at the origin
 
 
 # ------------------------------------------------------------------ 2. model
@@ -144,13 +166,15 @@ def build(args):
         tag = f"sphere_{args.medium}"
         info = dict(kind="sphere", radius_A=20.0)
     else:
-        xyz = read_heavy_atoms(args.pdb, args.chain)
+        chains = args.chain.split(",")
+        xyz = read_heavy_atoms(args.pdb, chains, args.hetatm)
         structure = protein_structure(xyz, args.radius, args.n)
         half = tuple(np.abs(xyz).max(axis=0) + args.radius)
         pdb_id = os.path.splitext(os.path.basename(args.pdb))[0]
-        tag = f"{pdb_id}_{args.chain}_{args.medium}"
-        info = dict(kind="protein", atoms=len(xyz), pdb=args.pdb, chain=args.chain)
-        print(f"{len(xyz)} heavy atoms in chain {args.chain}; "
+        tag = f"{pdb_id}_{''.join(chains)}_{args.medium}"
+        info = dict(kind="molecule", atoms=len(xyz), pdb=args.pdb, chain=args.chain,
+                    hetatm=args.hetatm)
+        print(f"{len(xyz)} heavy atoms in chain(s) {args.chain}; "
               f"protein box {2 * np.array(half)} A")
     info.update(n_medium=n_medium, n=args.n, radius=args.radius, dl=args.dl, medium=args.medium)
     pols = ["x"] if args.sphere_test else list(POLS)
@@ -209,14 +233,18 @@ def analyze(tag, info):
     print("\npolarizability tensor (A^3):")
     print(np.array2string(alpha, precision=1, suppress_small=True))
     print(f"\nalpha_avg (Tidy3D, sphere model)  = {avg:8.1f} A^3")
-    print(f"alpha_avg (Booth et al. 2022)     = {BOOTH_BSA:8.1f} A^3")
-    print(f"difference                        = {100 * (avg / BOOTH_BSA - 1):+8.2f} %")
-    if info["medium"] != "vacuum":
+    is_bsa = os.path.basename(info["pdb"]).upper().startswith("3V03")
+    if is_bsa:
+        print(f"alpha_avg (Booth et al. 2022)     = {BOOTH_BSA:8.1f} A^3")
+        print(f"difference                        = {100 * (avg / BOOTH_BSA - 1):+8.2f} %")
+    if is_bsa and info["medium"] != "vacuum":
         print("(note: Booth's value is for the molecule in vacuum; this run is in "
               f"{info['medium']}, so the numbers are not directly comparable)")
     os.makedirs("results", exist_ok=True)
-    out = dict(info, alpha_tensor=alpha.tolist(), alpha_avg=avg, booth=BOOTH_BSA,
-               difference_pct=100 * (avg / BOOTH_BSA - 1))
+    out = dict(info, alpha_tensor=alpha.tolist(), alpha_avg=avg,
+               eigenvalues=np.linalg.eigvalsh(alpha).tolist())
+    if is_bsa:
+        out.update(booth=BOOTH_BSA, difference_pct=100 * (avg / BOOTH_BSA - 1))
     with open(f"results/{tag}.json", "w") as fh:
         json.dump(out, fh, indent=2)
     print(f"saved results/{tag}.json")
@@ -226,7 +254,9 @@ def analyze(tag, info):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pdb", default="structures/3V03.pdb")
-    ap.add_argument("--chain", default="A")
+    ap.add_argument("--chain", default="A", help="chain ID(s), comma-separated, e.g. A,B")
+    ap.add_argument("--hetatm", action="store_true",
+                    help="also read HETATM residues (modified nucleotides), not water/ions")
     ap.add_argument("--radius", type=float, default=2.0, help="atom sphere radius (A)")
     ap.add_argument("--n", type=float, default=1.60, help="refractive index of the spheres")
     ap.add_argument("--medium", choices=["vacuum", "water"], default="vacuum")
