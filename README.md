@@ -5,7 +5,7 @@ Optical polarizability of biomolecules from their PDB structures, computed with 
 * **BSA**, a protein, benchmarked against the atomistic result of Booth *et al.* (2022);
 * **yeast tRNA<sup>Phe</sup>**, an RNA.
 
-The next steps are DNA, and later the chiral (magneto-electric) response.
+The next steps are DNA, and the magneto-electric response $`\alpha_{em}`$. A [section below](#extension-magneto-electric-polarizability-and-its-limitation) describes how $`\alpha_{em}`$ would be computed with this method, and why the electronic response of real molecules lies outside it.
 
 <p align="center"><img src="figures/bsa_polarizability.png" width="900"></p>
 
@@ -102,6 +102,29 @@ There is no published reference value for this molecule, so this result is not b
 * **Sensitivity to the model parameters.** In a homogeneous-body model, $`\alpha`$ scales roughly with the occupied volume, which depends strongly on the sphere radius. For BSA, a 0.1 Å change in $`r`$ moves $`\bar\alpha`$ by roughly 7 %. The close agreement with Booth *et al.* at $`r = 2.0`$ Å and $`n = 1.60`$ should be read with this in mind. A radius scan is the natural next check.
 * **Shape.** $`\bar\alpha`$ exceeds the Clausius–Mossotti value of a sphere with the same volume. For a non-spherical body, the depolarization factors still sum to one, but the average response increases. This is what the full-wave calculation adds over a volume-only estimate.
 * **Relation to experiment.** Optical measurements give the *excess* polarizability in water. For BSA, Vollmer *et al.* report about 3850 Å³, which Booth *et al.* convert to about 7800 Å³ molecular. The calculations here fall below that.
+
+## Extension: magneto-electric polarizability and its limitation
+
+The same setup can also give the **electric–magnetic cross polarizability** $`\alpha_{em}`$, which is the quantity behind optical activity and circular dichroism. To first order in the molecular size, a chiral molecule responds as
+
+```math
+\mathbf p = \alpha_{ee}\,\mathbf E + \alpha_{em}\,\mathbf H, \qquad
+\mathbf m = \alpha_{me}\,\mathbf E + \alpha_{mm}\,\mathbf H ,
+```
+
+and the isotropic part of $`\alpha_{em}`$ (the Rosenfeld tensor $`G'`$) changes sign between enantiomers.
+
+**How it would be computed here.**
+
+* *Excitation.* Shift the two counter-propagating plane waves by half a period, so that the molecule sits at the **magnetic antinode / electric node** of the standing wave. The induced electric dipole is then driven by $`\mathbf H`$ alone, which gives $`\alpha_{em} = p / H_0`$. Alternatively, keep the electric antinode and extract the induced magnetic dipole, $`\mathbf m = \tfrac12\int \mathbf r \times \mathbf J\, \mathrm dV`$, from the **induced polarization current only**, $`\mathbf J = -i\omega\varepsilon_0(\varepsilon - \varepsilon_m)\mathbf E`$. Using the total $`\nabla\times\mathbf H`$ instead would add the displacement current of the background and incident field, and the result would then depend on the integration box.
+* *Bookkeeping.* Keep the complex value and its sign; taking the absolute value discards the handedness. Repeat for three orientations and average the trace.
+* *Built-in checks.* An achiral body such as a sphere must give $`\alpha_{em} = 0`$. The mirror image of the structure (for example $`x \to -x`$ applied to all atoms) must give $`\alpha_{em}`$ of equal magnitude and opposite sign.
+
+**Limitation: this captures structural (form) chirality, not electronic chirality.** In the sphere model every atom is an isotropic, achiral dielectric. Any $`\alpha_{em}`$ it produces comes **only from the chiral arrangement of the material**, the geometry of the helix or fold. For an object of size $`a`$ this effect is first order in the retardation parameter, roughly $`\alpha_{em}/\alpha_{ee} \sim k a \times`$ (a geometric chirality factor). For a 5–10 nm biomolecule at visible wavelengths, $`ka \approx 0.05`$–$`0.1`$.
+
+In real biomolecules, optical activity is dominated by the **electronic response**: the intrinsic chirality of electronic transitions, such as the peptide n→π\* and π→π\* transitions and the nucleobase π→π\* transitions, and the exciton coupling between neighbouring chromophores in α-helices, β-sheets and stacked bases. These transitions lie in the UV, and their rotational strengths carry the molecule's chirality directly. A homogeneous isotropic $`\varepsilon`$ contains none of this. The electronic contribution is generally much larger than the structural one, so for molecules **the $`\alpha_{em}`$ from this method should be read as the form-chirality contribution only, not as the molecule's optical activity**. It is expected to underestimate the magnitude and may not even reproduce the sign of measured optical rotation or CD.
+
+Capturing the electronic part needs a molecular model of the response. Options include an anisotropic or chiral (bi-isotropic, Pasteur $`\kappa`$) material derived from the chromophores, a coupled-oscillator or exciton model of the transition dipoles, or quantum-chemical rotatory strengths (e.g. TDDFT). The present full-wave approach remains useful for nanostructures whose chirality is genuinely geometric, such as plasmonic or dielectric helices, and for estimating the geometric background on top of which the electronic signal sits.
 
 ## Usage
 
