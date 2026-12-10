@@ -1,0 +1,12 @@
+{
+  "kind": "sphere",
+  "radius_A": 20.0,
+  "n_medium": 1.0,
+  "n": 1.6,
+  "radius": 2.0,
+  "dl": 1.0,
+  "medium": "vacuum",
+  "alpha_xx": 2748.0633489375596,
+  "clausius_mossotti": 2736.8421052631584,
+  "error_pct": 0.4100069804108042
+}

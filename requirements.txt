@@ -1,0 +1,2 @@
+numpy
+tidy3d>=2.9

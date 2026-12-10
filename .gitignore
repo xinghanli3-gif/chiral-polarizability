@@ -1,0 +1,6 @@
+.DS_Store
+__pycache__/
+.venv/
+# raw Tidy3D output (large) and downloaded structures
+data/
+structures/
