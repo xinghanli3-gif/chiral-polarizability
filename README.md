@@ -24,7 +24,7 @@ The next steps are DNA, and the magneto-electric response $`\alpha_{em}`$. A [se
 
    which vanishes outside the molecule and is therefore independent of the integration box. The incident field $`E_0`$ is read in the same simulation, at a point between periodic images.
 
-5. **Tensor.** Three runs, with $`\mathbf E \parallel x, y, z`$, give the columns $`\alpha_{jk} = p_j / E_{0,k}`$. The orientation average is $`\bar\alpha = \operatorname{tr}\alpha / 3`$. Results are given as polarizability volumes, $`\alpha/(4\pi\varepsilon_0)`$ in Å³.
+5. **Tensor.** Three runs, with $`\mathbf E \parallel x, y, z`$, give the columns $`\alpha_{jk} = p_j / E_{0,k}`$. The orientation average is $`\bar\alpha = \mathrm{tr}\,\alpha / 3`$. Results are given as polarizability volumes, $`\alpha/(4\pi\varepsilon_0)`$ in Å³.
 
 Booth's value is the polarizability of the molecule itself, without solvent, so the comparison is done in **vacuum** ($`\varepsilon_m = 1`$).
 
